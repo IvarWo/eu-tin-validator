@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EU TIN Validator</title>
+<style>
+  :root {
+    --bg: #0f1419;
+    --panel: #1a2029;
+    --panel-2: #222b36;
+    --border: #2d3846;
+    --text: #e6edf3;
+    --muted: #8b98a5;
+    --accent: #4a9eff;
+    --ok: #3fb950;
+    --ok-bg: #12261a;
+    --warn: #d29922;
+    --warn-bg: #2a2110;
+    --err: #f85149;
+    --err-bg: #2a1416;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+    padding: 32px 16px 80px;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 0.9rem; margin: 0 0 28px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px;
+  }
+  label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; }
+  select, input {
+    width: 100%;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 9px;
+    padding: 12px 14px;
+    font-size: 1rem;
+    font-family: inherit;
+  }
+  input { font-family: var(--mono); letter-spacing: 0.06em; }
+  select:focus, input:focus { outline: none; border-color: var(--accent); }
+  .row { margin-bottom: 18px; }
+  .fmt-hint {
+    font-size: 0.8rem; color: var(--muted); margin-top: 8px; font-family: var(--mono);
+    min-height: 1.2em;
+  }
+  button {
+    background: var(--accent);
+    color: #06111f;
+    border: none;
+    border-radius: 9px;
+    padding: 13px 20px;
+    font-size: 0.98rem;
+    font-weight: 700;
+    cursor: pointer;
+    width: 100%;
+  }
+  button:hover { filter: brightness(1.08); }
+  .result {
+    margin-top: 22px;
+    border-radius: 11px;
+    padding: 18px;
+    display: none;
+    border: 1px solid transparent;
+  }
+  .result.show { display: block; }
+  .result.ok { background: var(--ok-bg); border-color: var(--ok); }
+  .result.warn { background: var(--warn-bg); border-color: var(--warn); }
+  .result.err { background: var(--err-bg); border-color: var(--err); }
+  .result h3 { margin: 0 0 6px; font-size: 1.05rem; display: flex; align-items: center; gap: 9px; }
+  .result.ok h3 { color: var(--ok); }
+  .result.warn h3 { color: var(--warn); }
+  .result.err h3 { color: var(--err); }
+  .badge { font-size: 1.3rem; }
+  .result p { margin: 6px 0 0; font-size: 0.9rem; }
+  .detail { margin-top: 12px; font-size: 0.85rem; color: var(--muted); border-top: 1px solid var(--border); padding-top: 12px; }
+  .detail code { font-family: var(--mono); color: var(--text); background: rgba(255,255,255,0.05); padding: 1px 5px; border-radius: 4px; }
+  .steps { margin: 8px 0 0; padding-left: 18px; }
+  .steps li { margin: 3px 0; font-family: var(--mono); font-size: 0.82rem; }
+  .method-tag {
+    display: inline-block; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em;
+    padding: 2px 8px; border-radius: 20px; font-weight: 700; margin-left: 4px;
+    background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
+  }
+  .disclaimer {
+    margin-top: 24px; font-size: 0.8rem; color: var(--muted);
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 11px; padding: 16px 18px;
+  }
+  .disclaimer strong { color: var(--text); }
+  .examples { margin-top: 10px; font-size: 0.82rem; }
+  .examples a { color: var(--accent); cursor: pointer; text-decoration: none; font-family: var(--mono); }
+  .examples a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>EU TIN Validator</h1>
+  <p class="sub">Controleert het formaat en — waar aanwezig — het controlegetal van een fiscaal nummer (natuurlijke personen) voor alle 27 EU-lidstaten.</p>
+
+  <div class="card">
+    <div class="row">
+      <label for="country">Land</label>
+      <select id="country"></select>
+      <div class="fmt-hint" id="fmtHint"></div>
+    </div>
+    <div class="row">
+      <label for="tin">TIN</label>
+      <input id="tin" type="text" autocomplete="off" spellcheck="false" placeholder="Voer nummer in">
+      <div class="examples" id="examples"></div>
+    </div>
+    <button id="checkBtn">Controleer</button>
+
+    <div class="result" id="result">
+      <h3><span class="badge" id="badge"></span><span id="verdict"></span></h3>
+      <p id="message"></p>
+      <div class="detail" id="detail"></div>
+    </div>
+  </div>
+
+  <div class="disclaimer">
+    <strong>Wat dit wel en niet doet.</strong> "Geldig" betekent hier: het nummer voldoet aan het verwachte formaat en, indien het land een controlegetal kent, klopt dat controlegetal. Het betekent <em>niet</em> dat het nummer daadwerkelijk aan een bestaand persoon is uitgegeven — dat vereist toegang tot de nationale belastingdatabase. Landen zonder controlegetal (LV, MT) of zonder officieel gepubliceerd algoritme worden alleen op structuur gecontroleerd; dat staat telkens bij het resultaat vermeld. Algoritmen zijn gebaseerd op de EU-Commissie TIN-specificatie (DG TAXUD).
+  </div>
+</div>
+
+<script>
+/* ---------- Helper checksum routines ---------- */
+
+// ISO 7064 MOD 11,10 — used by Croatia (OIB) and Slovenia (partial), returns expected check digit
+function iso7064Mod1110(digits) {
+  let p = 10;
+  for (let i = 0; i < digits.length; i++) {
+    let s = (p + Number(digits[i])) % 10;
+    if (s === 0) s = 10;
+    p = (s * 2) % 11;
+  }
+  let c = (11 - p) % 10;
+  return c;
+}
+
+function onlyDigits(s, n) { return new RegExp('^\\d{' + n + '}$').test(s); }
+
+/* ---------- Per-country validators ----------
+   Each returns { status: 'ok'|'warn'|'err', msg, steps?[] }
+   status 'warn' = structure ok but no real checksum verified (structure-only).
+*/
+const COUNTRIES = {
+  AT: {
+    name: "Oostenrijk", flag: "🇦🇹",
+    format: "9 cijfers (bv. 931736581)",
+    examples: ["931736581"],
+    method: "structuur",
+    validate(t) {
+      if (!onlyDigits(t, 9)) return { status:'err', msg:"Moet exact 9 cijfers zijn." };
+      return { status:'warn', msg:"Formaat correct (9 cijfers). Oostenrijk publiceert geen officieel controlegetal-algoritme voor de TIN, dus alleen de structuur is gecontroleerd." };
+    }
+  },
+  BE: {
+    name: "België", flag: "🇧🇪",
+    format: "11 cijfers — JJMMDD + volgnr + controle (mod 97)",
+    examples: ["00012511119"],
+    method: "mod 97",
+    validate(t) {
+      if (!onlyDigits(t, 11)) return { status:'err', msg:"Moet exact 11 cijfers zijn." };
+      const base = t.slice(0,9);
+      const check = Number(t.slice(9,11));
+      // Two cases: born <2000 uses number as-is; born >=2000 prefix with 2
+      const r1 = 97 - (Number(base) % 97);
+      const r2 = 97 - (Number("2" + base) % 97);
+      if (check === r1 || check === r2) {
+        return { status:'ok', msg:"Formaat en controlegetal (modulo 97) kloppen.",
+          steps:[`basis = ${base}`, `97 − (${base} mod 97) = ${r1}`, `of, geboren ≥2000: 97 − (2${base} mod 97) = ${r2}`, `opgegeven controle = ${check} ✓`] };
+      }
+      return { status:'err', msg:`Controlegetal klopt niet. Verwacht ${r1} (of ${r2} bij geboorte ≥2000), maar kreeg ${check}.` };
+    }
+  },
+  BG: {
+    name: "Bulgarije", flag: "🇧🇬",
+    format: "10 cijfers (EGN) — JJMMDD + volgnr + controle",
+    examples: ["7523169263"],
+    method: "gewogen mod 11",
+    validate(t) {
+      if (!onlyDigits(t, 10)) return { status:'err', msg:"Moet exact 10 cijfers zijn (EGN)." };
+      const w = [2,4,8,5,10,9,7,3,6];
+      let sum = 0;
+      for (let i=0;i<9;i++) sum += Number(t[i]) * w[i];
+      let c = sum % 11;
+      if (c === 10) c = 0;
+      if (c === Number(t[9])) {
+        return { status:'ok', msg:"Formaat en controlegetal (gewogen modulo 11) kloppen.",
+          steps:[`gewichten 2,4,8,5,10,9,7,3,6`, `som mod 11 = ${sum % 11}${(sum%11)===10?" → 0":""}`, `controlecijfer = ${c} ✓`] };
+      }
+      return { status:'err', msg:`Controlecijfer klopt niet. Verwacht ${c}, kreeg ${t[9]}.` };
+    }
+  },
+  HR: {
+    name: "Kroatië", flag: "🇭🇷",
+    format: "11 cijfers (OIB) — 10 + ISO 7064 controlecijfer",
+    examples: ["94577403194"],
+    method: "ISO 7064 MOD 11,10",
+    validate(t) {
+      if (!onlyDigits(t, 11)) return { status:'err', msg:"Moet exact 11 cijfers zijn (OIB)." };
+      const c = iso7064Mod1110(t.slice(0,10));
+      if (c === Number(t[10])) {
+        return { status:'ok', msg:"Formaat en ISO 7064 (MOD 11,10) controlecijfer kloppen.",
+          steps:[`ISO 7064 MOD 11,10 over eerste 10 cijfers`, `verwacht controlecijfer = ${c} ✓`] };
+      }
+      return { status:'err', msg:`Controlecijfer klopt niet. Verwacht ${c}, kreeg ${t[10]}.` };
+    }
+  },
+  CY: {
+    name: "Cyprus", flag: "🇨🇾",
+    format: "8 cijfers + 1 letter (bv. 00123123T)",
+    examples: ["00123123T"],
+    method: "gewogen + letter",
+    validate(t) {
+      if (!/^\d{8}[A-Z]$/.test(t)) return { status:'err', msg:"Moet 8 cijfers gevolgd door één hoofdletter zijn." };
+      // Cyprus even-position digit remap for check letter
+      const map = {'0':1,'1':0,'2':5,'3':7,'4':9,'5':13,'6':15,'7':17,'8':19,'9':21};
+      let sum = 0;
+      for (let i=0;i<8;i++){
+        const d = Number(t[i]);
+        if (i % 2 === 0) sum += map[String(d)]; // odd positions (1-indexed) remapped
+        else sum += d;
+      }
+      const letter = String.fromCharCode(65 + (sum % 26));
+      if (letter === t[8]) {
+        return { status:'ok', msg:"Formaat en controlekarakter kloppen.",
+          steps:[`oneven posities via omzettabel, even posities as-is`, `som mod 26 = ${sum%26} → letter ${letter} ✓`] };
+      }
+      return { status:'err', msg:`Controleletter klopt niet. Verwacht ${letter}, kreeg ${t[8]}.` };
+    }
+  },
+  CZ: {
+    name: "Tsjechië", flag: "🇨🇿",
+    format: "9 of 10 cijfers (rodné číslo)",
+    examples: ["7103192745","640903935"],
+    method: "structuur / mod 11",
+    validate(t) {
+      if (!/^\d{9,10}$/.test(t)) return { status:'err', msg:"Moet 9 of 10 cijfers zijn (geboortenummer)." };
+      // 9-digit: pre-1954, structure only. 10-digit: mod 11 check.
+      if (t.length === 9) {
+        return { status:'warn', msg:"Formaat correct (9 cijfers, geboorte vóór 1954). Deze variant heeft geen controlegetal; alleen structuur is gecontroleerd." };
+      }
+      const num = Number(t);
+      if (num % 11 === 0) {
+        return { status:'ok', msg:"Formaat en controle (10-cijferig getal deelbaar door 11) kloppen.",
+          steps:[`${t} mod 11 = 0 ✓`] };
+      }
+      // special-case: mod 11 == 10 historically allowed with last digit 0
+      return { status:'err', msg:`Controle klopt niet: ${t} is niet deelbaar door 11.` };
+    }
+  },
+  DK: {
+    name: "Denemarken", flag: "🇩🇰",
+    format: "10 cijfers (CPR) — DDMMJJ + 4",
+    examples: ["0101011234"],
+    method: "structuur (datum)",
+    validate(t) {
+      if (!onlyDigits(t, 10)) return { status:'err', msg:"Moet exact 10 cijfers zijn (CPR)." };
+      const dd = Number(t.slice(0,2)), mm = Number(t.slice(2,4));
+      if (dd<1||dd>31||mm<1||mm>12) return { status:'err', msg:"Ongeldige geboortedatum-component (DDMMJJ)." };
+      return { status:'warn', msg:"Formaat en datum-component correct. De moderne CPR-uitgifte gebruikt de mod-11-controle niet meer consistent, dus alleen structuur wordt gecontroleerd." };
+    }
+  },
+  EE: {
+    name: "Estland", flag: "🇪🇪",
+    format: "11 cijfers (isikukood)",
+    examples: ["37605030299"],
+    method: "gewogen mod 11",
+    validate(t) {
+      if (!onlyDigits(t, 11)) return { status:'err', msg:"Moet exact 11 cijfers zijn." };
+      const w1 = [1,2,3,4,5,6,7,8,9,10];
+      const w2 = [3,4,5,6,7,8,9,10,1,2];
+      let s1=0,s2=0;
+      for (let i=0;i<10;i++){ s1+=Number(t[i])*w1[i]; s2+=Number(t[i])*w2[i]; }
+      let c = s1 % 11;
+      if (c === 10) { c = s2 % 11; if (c === 10) c = 0; }
+      if (c === Number(t[10])) {
+        return { status:'ok', msg:"Formaat en controlecijfer (gewogen modulo 11) kloppen.",
+          steps:[`ronde 1 gewichten 1..10, som mod 11 = ${s1%11}`, (s1%11)===10?`ronde 2 gewichten 3..2, som mod 11 = ${s2%11}`:``, `controlecijfer = ${c} ✓`].filter(Boolean) };
+      }
+      return { status:'err', msg:`Controlecijfer klopt niet. Verwacht ${c}, kreeg ${t[10]}.` };
+    }
+  },
+  FI: {
+    name: "Finland", flag: "🇫🇮",
+    format: "DDMMJJ + teken + 3 tekens (bv. 131052-308T)",
+    examples: ["131052-308T"],
+    method: "mod 31 tabel",
+    validate(t) {
+      const m = t.match(/^(\d{6})([-+ABCDEFYXWVU])(\d{3})([0-9A-Y])$/);
+      if (!m) return { status:'err', msg:"Formaat: DDMMJJ, scheidingsteken, 3 cijfers, 1 controleteken." };
+      const body = Number(m[1] + m[3]);
+      const chars = "0123456789ABCDEFHJKLMNPRSTUVWXY";
+      const expected = chars[body % 31];
+      if (expected === m[4]) {
+        return { status:'ok', msg:"Formaat en controleteken (modulo 31) kloppen.",
+          steps:[`getal ${m[1]}${m[3]} mod 31 = ${body%31}`, `→ controleteken ${expected} ✓`] };
+      }
+      return { status:'err', msg:`Controleteken klopt niet. Verwacht ${expected}, kreeg ${m[4]}.` };
+    }
+  },
+  FR: {
+    name: "Frankrijk", flag: "🇫🇷",
+    format: "13 cijfers (bv. 3023217600053)",
+    examples: ["3023217600053"],
+    method: "mod 511",
+    validate(t) {
+      if (!onlyDigits(t, 13)) return { status:'err', msg:"Moet exact 13 cijfers zijn." };
+      if (!/^[0-3]/.test(t)) return { status:'err', msg:"Eerste cijfer moet 0–3 zijn." };
+      const base = Number(t.slice(0,10));
+      const check = Number(t.slice(10,13));
+      const expected = base % 511;
+      if (expected === check) {
+        return { status:'ok', msg:"Formaat en controlegetal (modulo 511) kloppen.",
+          steps:[`eerste 10 cijfers = ${t.slice(0,10)}`, `${t.slice(0,10)} mod 511 = ${expected}`, `opgegeven controle = ${check} ✓`] };
+      }
+      return { status:'err', msg:`Controlegetal klopt niet. Verwacht ${String(expected).padStart(3,'0')}, kreeg ${t.slice(10,13)}.` };
+    }
+  },
+  DE: {
+    name: "Duitsland", flag: "🇩🇪",
+    format: "11 cijfers (Steuer-ID)",
+    examples: ["86095742719"],
+    method: "gewogen mod 11,10",
+    validate(t) {
+      if (!onlyDigits(t, 11)) return { status:'err', msg:"Moet exact 11 cijfers zijn." };
+      if (t[0] === '0') return { status:'err', msg:"Mag niet met 0 beginnen." };
+      // Digit-frequency rule: among first 10, exactly one digit appears twice (or once twice depending on year), rest constraints.
+      // Implement the official ISO 7064 MOD 11,10 check on first 10 digits.
+      let product = 10;
+      for (let i=0;i<10;i++){
+        let sum = (Number(t[i]) + product) % 10;
+        if (sum === 0) sum = 10;
+        product = (sum * 2) % 11;
+      }
+      let check = (11 - product) % 10;
+      if (check === Number(t[10])) {
+        return { status:'ok', msg:"Formaat en controlecijfer (ISO 7064 MOD 11,10) kloppen.",
+          steps:[`iteratieve MOD 11,10 over eerste 10 cijfers`, `verwacht controlecijfer = ${check} ✓`] };
+      }
+      return { status:'err', msg:`Controlecijfer klopt niet. Verwacht ${check}, kreeg ${t[10]}.` };
+    }
+  },
+  GR: {
+    name: "Griekenland", flag: "🇬🇷",
+    format: "9 cijfers (AFM)",
+    examples: ["023456780"],
+    method: "machten van 2",
+    validate(t) {
+      if (!onlyDigits(t, 9)) return { status:'err', msg:"Moet exact 9 cijfers zijn (AFM)." };
+      let sum = 0;
+      for (let i=0;i<8;i++){ sum += Number(t[i]) * Math.pow(2, 8-i); }
+      let c = (sum % 11) % 10;
+      if (c === Number(t[8])) {
+        return { status:'ok', msg:"Formaat en controlecijfer (machten van 2, modulo 11) kloppen. NB: dit algoritme staat niet in de officiële EU-spec, maar is breed gedocumenteerd.",
+          steps:[`gewichten 2^8..2^1 over eerste 8 cijfers`, `(som mod 11) mod 10 = ${c} ✓`] };
+      }
+      return { status:'err', msg:`Controlecijfer klopt niet. Verwacht ${c}, kreeg ${t[8]}.` };
+    }
+  },
+  HU: {
+    name: "Hongarije", flag: "🇭🇺",
+    format: "10 cijfers, begint met 8",
+    examples: ["8071592153"],
+    method: "gewogen mod 11",
+    validate(t) {
+      if (!onlyDigits(t, 10)) return { status:'err', msg:"Moet exact 10 cijfers zijn." };
+      if (t[0] !== '8') return { status:'err', msg:"Een persoonlijke TIN begint met 8." };
+      let sum = 0;
+      for (let i=0;i<9;i++){ sum += Number(t[i]) * (i+1); }
+      let c = sum % 11;
+      if (c === Number(t[9])) {
+        return { status:'ok', msg:"Formaat en controlecijfer (gewogen modulo 11) kloppen.",
+          steps:[`gewichten 1..9`, `som mod 11 = ${c} ✓`] };
+      }
+      if (c === 10) return { status:'err', msg:"Ongeldig: gewogen som mod 11 = 10 (niet toegestaan)." };
+      return { status:'err', msg:`Controlecijfer klopt niet. Verwacht ${c}, kreeg ${t[9]}.` };
+    }
+  },
+  IE: {
+    name: "Ierland", flag: "🇮🇪",
+    format: "7 cijfers + 1–2 letters (bv. 1234567T)",
+    examples: ["1234567T","1234567TW"],
+    method: "mod 23 letter",
+    validate(t) {
+      const m = t.match(/^(\d{7})([A-W])([A-IW]?)$/);
+      if (!m) return { status:'err', msg:"Formaat: 7 cijfers, 1 controleletter, optioneel nog een letter." };
+      const w = [8,7,6,5,4,3,2];
+      let sum = 0;
+      for (let i=0;i<7;i++) sum += Number(m[1][i]) * w[i];
+      // second letter (if present) adds weight 9
+      if (m[3] && m[3] !== 'W') sum += (m[3].charCodeAt(0) - 64) * 9;
+      const alphabet = "WABCDEFGHIJKLMNOPQRSTUV";
+      const expected = alphabet[sum % 23];
+      if (expected === m[2]) {
+        return { status:'ok', msg:"Formaat en controleletter (modulo 23) kloppen.",
+          steps:[`gewichten 8..2 over 7 cijfers`, `som mod 23 = ${sum%23} → letter ${expected} ✓`] };
+      }
+      return { status:'err', msg:`Controleletter klopt niet. Verwacht ${expected}, kreeg ${m[2]}.` };
+    }
+  },
+  IT: {
+    name: "Italië", flag: "🇮🇹",
+    format: "16 tekens (Codice Fiscale)",
+    examples: ["RSSMRA85T10A562S"],
+    method: "controleletter",
+    validate(t) {
+      if (!/^[A-Z]{6}\d{2}[A-Z]\d{2}[A-Z]\d{3}[A-Z]$/.test(t))
+        return { status:'err', msg:"Formaat: 6 letters, 2 cijfers, letter, 2 cijfers, letter, 3 cijfers, controleletter." };
+      const odd = {'0':1,'1':0,'2':5,'3':7,'4':9,'5':13,'6':15,'7':17,'8':19,'9':21,'A':1,'B':0,'C':5,'D':7,'E':9,'F':13,'G':15,'H':17,'I':19,'J':21,'K':2,'L':4,'M':18,'N':20,'O':11,'P':3,'Q':6,'R':8,'S':12,'T':14,'U':16,'V':10,'W':22,'X':25,'Y':24,'Z':23};
+      const even = {'0':0,'1':1,'2':2,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8,'9':9,'A':0,'B':1,'C':2,'D':3,'E':4,'F':5,'G':6,'H':7,'I':8,'J':9,'K':10,'L':11,'M':12,'N':13,'O':14,'P':15,'Q':16,'R':17,'S':18,'T':19,'U':20,'V':21,'W':22,'X':23,'Y':24,'Z':25};
+      let sum = 0;
+      for (let i=0;i<15;i++){
+        const ch = t[i];
+        sum += (i % 2 === 0) ? odd[ch] : even[ch]; // position 1 (index0) is odd
+      }
+      const expected = String.fromCharCode(65 + (sum % 26));
+      if (expected === t[15]) {
+        return { status:'ok', msg:"Formaat en controleletter kloppen.",
+          steps:[`oneven/even omzettabellen`, `som mod 26 = ${sum%26} → letter ${expected} ✓`] };
+      }
+      return { status:'err', msg:`Controleletter klopt niet. Verwacht ${expected}, kreeg ${t[15]}.` };
+    }
+  },
+  LV: {
+    name: "Letland", flag: "🇱🇻",
+    format: "11 cijfers (oud: DDMMJJ..., nieuw: 32...)",
+    examples: ["01011012345","32012345678"],
+    method: "structuur",
+    validate(t) {
+      if (!onlyDigits(t, 11)) return { status:'err', msg:"Moet exact 11 cijfers zijn." };
+      if (t.startsWith("32")) {
+        return { status:'warn', msg:"Formaat correct (nieuw niet-sprekend nummer, begint met 32). In de standaard TIN-validatie wordt geen controlegetal toegepast; alleen structuur gecontroleerd." };
+      }
+      const dd = Number(t.slice(0,2)), mm = Number(t.slice(2,4));
+      if (dd<1||dd>31||mm<1||mm>12) return { status:'err', msg:"Ongeldige datum-component (DDMMJJ)." };
+      return { status:'warn', msg:"Formaat en datum-component correct. Letland kent voor de TIN geen controlegetal; alleen structuur is gecontroleerd." };
+    }
+  },
+  LT: {
+    name: "Litouwen", flag: "🇱🇹",
+    format: "11 cijfers (asmens kodas)",
+    examples: ["33309240064"],
+    method: "gewogen mod 11",
+    validate(t) {
+      if (!onlyDigits(t, 11)) return { status:'err', msg:"Moet exact 11 cijfers zijn." };
+      const w1 = [1,2,3,4,5,6,7,8,9,1];
+      const w2 = [3,4,5,6,7,8,9,1,2,3];
+      let s1=0,s2=0;
+      for (let i=0;i<10;i++){ s1+=Number(t[i])*w1[i]; s2+=Number(t[i])*w2[i]; }
+      let c = s1 % 11;
+      if (c === 10) { c = s2 % 11; if (c === 10) c = 0; }
+      if (c === Number(t[10])) {
+        return { status:'ok', msg:"Formaat en controlecijfer (gewogen modulo 11) kloppen.",
+          steps:[`ronde 1 som mod 11 = ${s1%11}`, (s1%11)===10?`ronde 2 som mod 11 = ${s2%11}`:``, `controlecijfer = ${c} ✓`].filter(Boolean) };
+      }
+      return { status:'err', msg:`Controlecijfer klopt niet. Verwacht ${c}, kreeg ${t[10]}.` };
+    }
+  },
+  LU: {
+    name: "Luxemburg", flag: "🇱🇺",
+    format: "13 cijfers (JJJJMMDD + 3 + 2 controle)",
+    examples: ["1893120105732"],
+    method: "mod 11 + Luhn",
+    validate(t) {
+      if (!onlyDigits(t, 13)) return { status:'err', msg:"Moet exact 13 cijfers zijn." };
+      // Check digit 12 (index 11): ISO7064 MOD 11,10 over first 11 digits
+      const c13 = iso7064Mod1110(t.slice(0,11));
+      // Check digit 13 (index 12): Luhn/MOD 10 over first 11 digits (skip 12th)
+      let sum = 0; let dbl = true;
+      const first11 = t.slice(0,11);
+      for (let i = first11.length -1; i>=0; i--){
+        let d = Number(first11[i]);
+        if (dbl){ d*=2; if (d>9) d-=9; }
+        sum += d; dbl = !dbl;
+      }
+      const c14 = (10 - (sum % 10)) % 10;
+      if (c13 === Number(t[11]) && c14 === Number(t[12])) {
+        return { status:'ok', msg:"Formaat en beide controlecijfers (MOD 11,10 en Luhn) kloppen.",
+          steps:[`12e cijfer via ISO 7064 MOD 11,10 = ${c13} ✓`, `13e cijfer via Luhn (MOD 10) = ${c14} ✓`] };
+      }
+      return { status:'err', msg:`Controlecijfer(s) kloppen niet. Verwacht 12e=${c13}, 13e=${c14}; kreeg ${t[11]} en ${t[12]}.` };
+    }
+  },
+  MT: {
+    name: "Malta", flag: "🇲🇹",
+    format: "7 cijfers + letter (M/G/A/P/L/H/B/Z), of 9 cijfers",
+    examples: ["1234567M","123456789"],
+    method: "structuur",
+    validate(t) {
+      if (/^\d{7}[MGAPLHBZ]$/.test(t)) {
+        return { status:'warn', msg:"Formaat correct (7 cijfers + categorieletter). Malta kent geen controlegetal; de letter is een categorie-aanduiding. Alleen structuur is gecontroleerd." };
+      }
+      if (/^\d{9}$/.test(t)) {
+        return { status:'warn', msg:"Formaat correct (9 cijfers). Malta kent geen controlegetal; alleen structuur is gecontroleerd." };
+      }
+      return { status:'err', msg:"Formaat: 7 cijfers + letter (M/G/A/P/L/H/B/Z), of 9 cijfers." };
+    }
+  },
+  NL: {
+    name: "Nederland", flag: "🇳🇱",
+    format: "9 cijfers (BSN) — elfproef",
+    examples: ["111222333"],
+    method: "elfproef (mod 11)",
+    validate(t) {
+      if (!onlyDigits(t, 9)) return { status:'err', msg:"Moet exact 9 cijfers zijn (BSN)." };
+      const w = [9,8,7,6,5,4,3,2,-1];
+      let sum = 0;
+      for (let i=0;i<9;i++) sum += Number(t[i]) * w[i];
+      if (sum % 11 === 0) {
+        return { status:'ok', msg:"Formaat en elfproef (modulo 11) kloppen.",
+          steps:[`gewichten 9,8,7,6,5,4,3,2,−1`, `som = ${sum}`, `${sum} mod 11 = 0 ✓`] };
+      }
+      return { status:'err', msg:`Elfproef mislukt: gewogen som ${sum} is niet deelbaar door 11.` };
+    }
+  },
+  PL: {
+    name: "Polen", flag: "🇵🇱",
+    format: "11 cijfers (PESEL)",
+    examples: ["44051401359"],
+    method: "gewogen mod 10",
+    validate(t) {
+      if (!onlyDigits(t, 11)) return { status:'err', msg:"Moet exact 11 cijfers zijn (PESEL)." };
+      const w = [1,3,7,9,1,3,7,9,1,3];
+      let sum = 0;
+      for (let i=0;i<10;i++) sum += Number(t[i]) * w[i];
+      const c = (10 - (sum % 10)) % 10;
+      if (c === Number(t[10])) {
+        return { status:'ok', msg:"Formaat en controlecijfer (gewogen modulo 10) kloppen.",
+          steps:[`gewichten 1,3,7,9,1,3,7,9,1,3`, `controlecijfer = (10 − som mod 10) mod 10 = ${c} ✓`] };
+      }
+      return { status:'err', msg:`Controlecijfer klopt niet. Verwacht ${c}, kreeg ${t[10]}.` };
+    }
+  },
+  PT: {
+    name: "Portugal", flag: "🇵🇹",
+    format: "9 cijfers (NIF)",
+    examples: ["299999998"],
+    method: "gewogen mod 11",
+    validate(t) {
+      if (!onlyDigits(t, 9)) return { status:'err', msg:"Moet exact 9 cijfers zijn (NIF)." };
+      let sum = 0;
+      for (let i=0;i<8;i++) sum += Number(t[i]) * (9-i);
+      let c = 11 - (sum % 11);
+      if (c >= 10) c = 0;
+      if (c === Number(t[8])) {
+        return { status:'ok', msg:"Formaat en controlecijfer (gewogen modulo 11) kloppen.",
+          steps:[`gewichten 9..2`, `11 − (som mod 11) = ${c}${c===0?" (≥10 → 0)":""} ✓`] };
+      }
+      return { status:'err', msg:`Controlecijfer klopt niet. Verwacht ${c}, kreeg ${t[8]}.` };
+    }
+  },
+  RO: {
+    name: "Roemenië", flag: "🇷🇴",
+    format: "13 cijfers (CNP)",
+    examples: ["1960229123458"],
+    method: "gewogen mod 11",
+    validate(t) {
+      if (!onlyDigits(t, 13)) return { status:'err', msg:"Moet exact 13 cijfers zijn (CNP)." };
+      const key = [2,7,9,1,4,6,3,5,8,2,7,9];
+      let sum = 0;
+      for (let i=0;i<12;i++) sum += Number(t[i]) * key[i];
+      let c = sum % 11;
+      if (c === 10) c = 1;
+      if (c === Number(t[12])) {
+        return { status:'ok', msg:"Formaat en controlecijfer (sleutel 279146358279, modulo 11) kloppen.",
+          steps:[`sleutel 2,7,9,1,4,6,3,5,8,2,7,9`, `som mod 11 = ${sum%11}${(sum%11)===10?" → 1":""}`, `controlecijfer = ${c} ✓`] };
+      }
+      return { status:'err', msg:`Controlecijfer klopt niet. Verwacht ${c}, kreeg ${t[12]}.` };
+    }
+  },
+  SK: {
+    name: "Slowakije", flag: "🇸🇰",
+    format: "9 of 10 cijfers (rodné číslo)",
+    examples: ["7103192745","640903935"],
+    method: "structuur / mod 11",
+    validate(t) {
+      if (!/^\d{9,10}$/.test(t)) return { status:'err', msg:"Moet 9 of 10 cijfers zijn (geboortenummer)." };
+      if (t.length === 9) {
+        return { status:'warn', msg:"Formaat correct (9 cijfers, geboorte vóór 1954). Deze variant heeft geen controlegetal; alleen structuur gecontroleerd." };
+      }
+      if (Number(t) % 11 === 0) {
+        return { status:'ok', msg:"Formaat en controle (10-cijferig getal deelbaar door 11) kloppen.",
+          steps:[`${t} mod 11 = 0 ✓`] };
+      }
+      return { status:'err', msg:`Controle klopt niet: ${t} is niet deelbaar door 11.` };
+    }
+  },
+  SI: {
+    name: "Slovenië", flag: "🇸🇮",
+    format: "8 cijfers (davčna številka)",
+    examples: ["15012557"],
+    method: "gewogen mod 11",
+    validate(t) {
+      if (!onlyDigits(t, 8)) return { status:'err', msg:"Moet exact 8 cijfers zijn." };
+      const w = [8,7,6,5,4,3,2];
+      let sum = 0;
+      for (let i=0;i<7;i++) sum += Number(t[i]) * w[i];
+      let c = 11 - (sum % 11);
+      if (c === 10) return { status:'err', msg:"Ongeldig: controlerest levert 10 op." };
+      if (c === 11) c = 0;
+      if (c === Number(t[7])) {
+        return { status:'ok', msg:"Formaat en controlecijfer (gewogen modulo 11) kloppen.",
+          steps:[`gewichten 8..2`, `11 − (som mod 11) = ${c} ✓`] };
+      }
+      return { status:'err', msg:`Controlecijfer klopt niet. Verwacht ${c}, kreeg ${t[7]}.` };
+    }
+  },
+  ES: {
+    name: "Spanje", flag: "🇪🇸",
+    format: "8 cijfers + letter (DNI) of X/Y/Z + 7 + letter (NIE)",
+    examples: ["54362315K","X1234567L"],
+    method: "mod 23 letter",
+    validate(t) {
+      const letters = "TRWAGMYFPDXBNJZSQVHLCKE";
+      let dniMatch = t.match(/^(\d{8})([A-Z])$/);
+      let nieMatch = t.match(/^([XYZ])(\d{7})([A-Z])$/);
+      if (dniMatch) {
+        const expected = letters[Number(dniMatch[1]) % 23];
+        if (expected === dniMatch[2]) {
+          return { status:'ok', msg:"Formaat en DNI-controleletter (modulo 23) kloppen.",
+            steps:[`${dniMatch[1]} mod 23 = ${Number(dniMatch[1])%23} → letter ${expected} ✓`] };
+        }
+        return { status:'err', msg:`Controleletter klopt niet. Verwacht ${expected}, kreeg ${dniMatch[2]}.` };
+      }
+      if (nieMatch) {
+        const prefix = {'X':'0','Y':'1','Z':'2'}[nieMatch[1]];
+        const num = Number(prefix + nieMatch[2]);
+        const expected = letters[num % 23];
+        if (expected === nieMatch[3]) {
+          return { status:'ok', msg:"Formaat en NIE-controleletter (modulo 23) kloppen.",
+            steps:[`${nieMatch[1]}→${prefix}, ${prefix}${nieMatch[2]} mod 23 = ${num%23} → letter ${expected} ✓`] };
+        }
+        return { status:'err', msg:`Controleletter klopt niet. Verwacht ${expected}, kreeg ${nieMatch[3]}.` };
+      }
+      return { status:'err', msg:"Formaat: 8 cijfers + letter (DNI), of X/Y/Z + 7 cijfers + letter (NIE)." };
+    }
+  },
+  SE: {
+    name: "Zweden", flag: "🇸🇪",
+    format: "10 of 12 cijfers (personnummer)",
+    examples: ["8112189876","198112189876"],
+    method: "Luhn",
+    validate(t) {
+      let digits = t;
+      if (/^\d{12}$/.test(t)) digits = t.slice(2); // strip century
+      if (!/^\d{10}$/.test(digits)) return { status:'err', msg:"Moet 10 of 12 cijfers zijn (personnummer)." };
+      let sum = 0; let dbl = true;
+      for (let i=0;i<9;i++){
+        let d = Number(digits[i]);
+        if (dbl){ d*=2; if (d>9) d-=9; }
+        sum += d; dbl = !dbl;
+      }
+      const c = (10 - (sum % 10)) % 10;
+      if (c === Number(digits[9])) {
+        return { status:'ok', msg:"Formaat en controlecijfer (Luhn / modulo 10) kloppen.",
+          steps:[`Luhn over eerste 9 cijfers`, `controlecijfer = ${c} ✓`] };
+      }
+      return { status:'err', msg:`Controlecijfer klopt niet. Verwacht ${c}, kreeg ${digits[9]}.` };
+    }
+  }
+};
+
+/* ---------- UI wiring ---------- */
+const order = ["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE"];
+const sel = document.getElementById('country');
+order.forEach(code => {
+  const o = document.createElement('option');
+  o.value = code;
+  o.textContent = `${COUNTRIES[code].flag}  ${COUNTRIES[code].name} (${code})`;
+  sel.appendChild(o);
+});
+sel.value = "NL";
+
+const fmtHint = document.getElementById('fmtHint');
+const examplesEl = document.getElementById('examples');
+const tinInput = document.getElementById('tin');
+const resultBox = document.getElementById('result');
+
+function refreshHints() {
+  const c = COUNTRIES[sel.value];
+  fmtHint.textContent = "Formaat: " + c.format;
+  examplesEl.innerHTML = "Voorbeeld: " + c.examples.map(e => `<a data-ex="${e}">${e}</a>`).join(" · ");
+  examplesEl.querySelectorAll('a').forEach(a => {
+    a.addEventListener('click', () => { tinInput.value = a.dataset.ex; runCheck(); });
+  });
+  resultBox.className = "result";
+}
+
+function runCheck() {
+  const c = COUNTRIES[sel.value];
+  const raw = tinInput.value.toUpperCase().replace(/[\s.\-\/]/g, m => (sel.value === "FI" && m === "-") ? "-" : "");
+  // For Finland/Ireland/Spain keep letters & separators handled inside validators; normalise gently:
+  let val = tinInput.value.toUpperCase().replace(/\s+/g,'').trim();
+  if (sel.value !== "FI") val = val.replace(/[.\-\/]/g,'');
+
+  if (!val) {
+    show('err', 'Geen invoer', 'Voer een TIN in om te controleren.', null, c);
+    return;
+  }
+  const res = c.validate(val);
+  const titles = { ok: "Geldig", warn: "Formaat geldig", err: "Ongeldig" };
+  const badges = { ok: "✓", warn: "!", err: "✕" };
+  show(res.status, titles[res.status], res.msg, res.steps, c, badges[res.status]);
+}
+
+function show(status, verdict, message, steps, c, badge) {
+  resultBox.className = "result show " + status;
+  document.getElementById('badge').textContent = badge || (status==='ok'?"✓":status==='warn'?"!":"✕");
+  document.getElementById('verdict').innerHTML = verdict + `<span class="method-tag">${c.method}</span>`;
+  document.getElementById('message').textContent = message;
+  const detail = document.getElementById('detail');
+  if (steps && steps.length) {
+    detail.style.display = 'block';
+    detail.innerHTML = "<strong>Berekening:</strong><ol class='steps'>" + steps.map(s=>`<li>${s}</li>`).join("") + "</ol>";
+  } else {
+    detail.style.display = 'none';
+  }
+}
+
+sel.addEventListener('change', () => { tinInput.value=''; refreshHints(); });
+document.getElementById('checkBtn').addEventListener('click', runCheck);
+tinInput.addEventListener('keydown', e => { if (e.key === 'Enter') runCheck(); });
+refreshHints();
+</script>
+</body>
+</html>
