@@ -19,6 +19,8 @@ Alles zit in één bestand (`index.html`): geen build-stap, geen dependencies, g
 
 De algoritmen zijn gebaseerd op de TIN-specificatie van de Europese Commissie (DG TAXUD). Het Griekse AFM-algoritme staat niet in die officiële spec maar is breed gedocumenteerd; dat wordt bij het resultaat vermeld.
 
+**Officiële bron en referentie-checker:** [TIN on-the-Web — Europese Commissie](https://ec.europa.eu/taxation_customs/tin/). Gebruik deze om je invoer te toetsen; de checker daar controleert, net als deze tool, alleen syntaxis/structuur en niet of een nummer echt bestaat.
+
 ## Belangrijk: wat "geldig" betekent
 
 "Geldig" betekent hier dat een nummer voldoet aan het verwachte formaat en, indien van toepassing, een correct controlegetal heeft. Het betekent **niet** dat het nummer daadwerkelijk aan een bestaand persoon is uitgegeven — dat vereist toegang tot de nationale belastingdatabase, die deze tool niet raadpleegt.
